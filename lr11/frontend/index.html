@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Поиск по документации</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --line: light-dark(#cdd4df,#515967);
+      --blue: light-dark(#1859b4,#91bbff);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: light-dark(#f4f5f7,#15171b);
+      color: light-dark(#202631,#f2f4fa);
+      font: 16px/1.5 "Segoe UI", sans-serif;
+    }
+    main {
+      max-width: 760px;
+      margin: 6vh auto;
+      background: light-dark(white,#21252b);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 32px;
+    }
+    h1 { font-size: 26px; margin: 0; }
+    h2 { font-size: 18px; margin: 24px 0 6px; }
+    p { margin: 6px 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    form { display: flex; gap: 10px; }
+    input, button { font: inherit; border-radius: 6px; padding: 10px 14px; }
+    input { flex: 1; min-width: 0; border: 1px solid var(--line); background: transparent; color: inherit; }
+    button { background: #1859b4; color: white; border: 0; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    details { border-top: 1px solid var(--line); padding: 10px 0; }
+    summary { cursor: pointer; color: var(--blue); overflow-wrap: anywhere; }
+    details p { margin-bottom: 0; }
+    @media (max-width: 760px) {
+      main { margin: 0; border: 0; border-radius: 0; padding: 22px; min-height: 100svh; }
+      form { flex-direction: column; }
+      h1 { font-size: 23px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Поиск по документации</h1>
+    <p>ЛР 10. Авторизация и запуск сервиса</p>
+    <form>
+      <input aria-label="Вопрос" required maxlength="500" placeholder="Сколько действует токен Access?">
+      <button>Спросить</button>
+    </form>
+    <section aria-live="polite"></section>
+  </main>
+  <script>
+    const form = document.querySelector('form');
+    const input = document.querySelector('input');
+    const result = document.querySelector('section');
+    const button = document.querySelector('button');
+
+    function element(tag, text) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      return node;
+    }
+
+    form.onsubmit = async event => {
+      event.preventDefault();
+      input.readOnly = button.disabled = true;
+      result.replaceChildren(element('p', 'Ищу ответ…'));
+      try {
+        const response = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: input.value })
+        });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.error);
+        result.replaceChildren(element('h2', 'Ответ'), element('p', data.answer));
+        if (data.sources.length) result.append(element('h2', 'Источники'));
+        data.sources.forEach(({ file, number, content }, i) => {
+          const item = document.createElement('details');
+          item.append(element('summary', `[${i + 1}] ${file}, фрагмент ${number}`), element('p', content));
+          result.append(item);
+        });
+      } catch (error) {
+        result.replaceChildren(element('p', error.message));
+      } finally {
+        input.readOnly = button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
